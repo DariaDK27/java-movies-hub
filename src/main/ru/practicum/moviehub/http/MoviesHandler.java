@@ -45,6 +45,8 @@ public class MoviesHandler extends BaseHttpHandler {
             String idPath = path.substring("/movies/".length());
             if ("GET".equals(method)) {
                 handleGetById(ex, idPath);
+            } else if ("DELETE".equals(method)) {
+                handleDelete(ex, idPath);
             } else {
                 ex.sendResponseHeaders(405, -1);
                 ex.close();
@@ -120,6 +122,21 @@ public class MoviesHandler extends BaseHttpHandler {
         }
 
         sendJson(ex, 200, gson.toJson(movie.get()));
+    }
+
+    private void handleDelete(HttpExchange ex, String idPart) throws IOException {
+        Integer id = parseId(idPart);
+        if (id == null) {
+            sendError(ex, 400, new ErrorResponse("Некорректный ID"));
+            return;
+        }
+
+        if (!store.delete(id)) {
+            sendError(ex, 404, new ErrorResponse("Фильм не найден"));
+            return;
+        }
+
+        sendNoContent(ex);
     }
 
     private Integer parseId(String idPart) {

@@ -25,4 +25,10 @@ public abstract class BaseHttpHandler implements HttpHandler {
     protected void sendError(HttpExchange ex, int status, ErrorResponse error) throws IOException {
         sendJson(ex, status, gson.toJson(error));
     }
+
+    protected void sendNoContent(HttpExchange ex) throws IOException {
+        ex.getResponseHeaders().set("Content-Type", CT_JSON);
+        ex.sendResponseHeaders(204, -1);
+        ex.close();
+    }
 }
