@@ -31,4 +31,8 @@ public abstract class BaseHttpHandler implements HttpHandler {
         ex.sendResponseHeaders(204, -1);
         ex.close();
     }
+
+    protected void sendMethodNotAllowed(HttpExchange ex) throws IOException {
+        sendError(ex, 405, new ErrorResponse("Метод не поддерживается"));
+    }
 }

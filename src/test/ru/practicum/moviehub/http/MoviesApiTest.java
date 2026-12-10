@@ -72,6 +72,14 @@ public class MoviesApiTest {
         return client.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
     }
 
+    private HttpResponse<String> send(String method, String path) throws Exception {
+        HttpRequest req = HttpRequest.newBuilder()
+                .uri(URI.create(BASE + path))
+                .method(method, HttpRequest.BodyPublishers.noBody())
+                .build();
+        return client.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+    }
+
     private HttpResponse<String> postMovie(String json, String contentType) throws Exception {
         HttpRequest req = HttpRequest.newBuilder()
                 .uri(URI.create(BASE + "/movies"))
@@ -275,5 +283,24 @@ public class MoviesApiTest {
         assertEquals(400, resp.statusCode(), "Ожидается 400, если year не число");
         ErrorResponse error = gson.fromJson(resp.body(), ErrorResponse.class);
         assertEquals("Некорректный параметр запроса — 'year'", error.getError());
+    }
+
+    @Test
+    void unsupportedMethod_onMovies_returns405() throws Exception {
+        HttpResponse<String> resp = send("PUT", "/movies");
+
+        assertEquals(405, resp.statusCode(), "Ожидается 405 для неподдерживаемого метода");
+        assertEquals(CT_JSON, resp.headers().firstValue("Content-Type").orElse(""));
+        ErrorResponse error = gson.fromJson(resp.body(), ErrorResponse.class);
+        assertNotNull(error.getError(), "Должно быть поле error");
+    }
+
+    @Test
+    void unsupportedMethod_onMovieById_returns405() throws Exception {
+        HttpResponse<String> resp = send("PATCH", "/movies/1");
+
+        assertEquals(405, resp.statusCode(), "Ожидается 405 для неподдерживаемого метода");
+        ErrorResponse error = gson.fromJson(resp.body(), ErrorResponse.class);
+        assertNotNull(error.getError(), "Должно быть поле error");
     }
 }

@@ -35,8 +35,7 @@ public class MoviesHandler extends BaseHttpHandler {
             } else if ("POST".equals(method)) {
                 handlePost(ex);
             } else {
-                ex.sendResponseHeaders(405, -1);
-                ex.close();
+                sendMethodNotAllowed(ex);
             }
             return;
         }
@@ -48,8 +47,7 @@ public class MoviesHandler extends BaseHttpHandler {
             } else if ("DELETE".equals(method)) {
                 handleDelete(ex, idPath);
             } else {
-                ex.sendResponseHeaders(405, -1);
-                ex.close();
+                sendMethodNotAllowed(ex);
             }
             return;
         }
