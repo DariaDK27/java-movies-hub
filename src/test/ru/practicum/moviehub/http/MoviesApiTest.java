@@ -239,4 +239,41 @@ public class MoviesApiTest {
         ErrorResponse error = gson.fromJson(resp.body(), ErrorResponse.class);
         assertEquals("Некорректный ID", error.getError());
     }
+
+    @Test
+    void getMoviesByYear_returnsOnlyMoviesOfThatYear() throws Exception {
+        postMovie(movieJson("Начало", 2010));
+        postMovie(movieJson("Остров проклятых", 2010));
+        postMovie(movieJson("Матрица", 1999));
+
+        HttpResponse<String> resp = get("/movies?year=2010");
+
+        assertEquals(200, resp.statusCode());
+        assertEquals(CT_JSON, resp.headers().firstValue("Content-Type").orElse(""));
+        List<Movie> movies = gson.fromJson(resp.body(), new ListOfMoviesTypeToken().getType());
+        assertEquals(2, movies.size(), "Должно вернуться 2 фильма 2010 года");
+        for (Movie movie : movies) {
+            assertEquals(2010, movie.getYear());
+        }
+    }
+
+    @Test
+    void getMoviesByYear_noMatches_returnsEmptyArray() throws Exception {
+        postMovie(movieJson("Начало", 2010));
+
+        HttpResponse<String> resp = get("/movies?year=2000");
+
+        assertEquals(200, resp.statusCode());
+        List<Movie> movies = gson.fromJson(resp.body(), new ListOfMoviesTypeToken().getType());
+        assertTrue(movies.isEmpty(), "Ожидается пустой список");
+    }
+
+    @Test
+    void getMoviesByYear_notNumber_returns400() throws Exception {
+        HttpResponse<String> resp = get("/movies?year=abc");
+
+        assertEquals(400, resp.statusCode(), "Ожидается 400, если year не число");
+        ErrorResponse error = gson.fromJson(resp.body(), ErrorResponse.class);
+        assertEquals("Некорректный параметр запроса — 'year'", error.getError());
+    }
 }

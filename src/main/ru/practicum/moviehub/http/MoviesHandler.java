@@ -58,7 +58,20 @@ public class MoviesHandler extends BaseHttpHandler {
     }
 
     private void handleGetAll(HttpExchange ex) throws IOException {
-        sendJson(ex, 200, gson.toJson(store.getAll()));
+        String yearParam = getQueryParam(ex, "year");
+
+        if (yearParam == null) {
+            sendJson(ex, 200, gson.toJson(store.getAll()));
+            return;
+        }
+
+        Integer year = parseId(yearParam);
+        if (year == null) {
+            sendError(ex, 400, new ErrorResponse("Некорректный параметр запроса — 'year'"));
+            return;
+        }
+
+        sendJson(ex, 200, gson.toJson(store.getByYear(year)));
     }
 
     private void handlePost(HttpExchange ex) throws IOException {
@@ -145,5 +158,19 @@ public class MoviesHandler extends BaseHttpHandler {
         } catch (NumberFormatException e) {
             return null;
         }
+    }
+
+    private String getQueryParam(HttpExchange ex, String name) {
+        String query = ex.getRequestURI().getQuery();
+        if (query == null) {
+            return null;
+        }
+        for (String pair : query.split("&")) {
+            String[] keyValue = pair.split("=", 2);
+            if (keyValue[0].equals(name)) {
+                return keyValue.length > 1 ? keyValue[1] : "";
+            }
+        }
+        return null;
     }
 }
