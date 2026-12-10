@@ -15,6 +15,12 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class MoviesHandler extends BaseHttpHandler {
+    public static final String MOVIES_PATH = "/movies";
+    public static final String MOVIES_PATH_WITH_SLASH = "/movies/";
+    public static final String METHOD_GET = "GET";
+    public static final String METHOD_POST = "POST";
+    public static final String METHOD_DELETE = "DELETE";
+
     private static final int MIN_YEAR = 1888;
     private static final int MAX_TITLE_LENGTH = 100;
 
@@ -29,10 +35,10 @@ public class MoviesHandler extends BaseHttpHandler {
         String method = ex.getRequestMethod();
         String path = ex.getRequestURI().getPath();
 
-        if (path.equals("/movies") || path.equals("/movies/")) {
-            if ("GET".equals(method)) {
+        if (path.equals(MOVIES_PATH) || path.equals(MOVIES_PATH_WITH_SLASH)) {
+            if (METHOD_GET.equals(method)) {
                 handleGetAll(ex);
-            } else if ("POST".equals(method)) {
+            } else if (METHOD_POST.equals(method)) {
                 handlePost(ex);
             } else {
                 sendMethodNotAllowed(ex);
@@ -40,11 +46,11 @@ public class MoviesHandler extends BaseHttpHandler {
             return;
         }
 
-        if (path.startsWith("/movies/")) {
-            String idPath = path.substring("/movies/".length());
-            if ("GET".equals(method)) {
+        if (path.startsWith(MOVIES_PATH_WITH_SLASH)) {
+            String idPath = path.substring(MOVIES_PATH_WITH_SLASH.length());
+            if (METHOD_GET.equals(method)) {
                 handleGetById(ex, idPath);
-            } else if ("DELETE".equals(method)) {
+            } else if (METHOD_DELETE.equals(method)) {
                 handleDelete(ex, idPath);
             } else {
                 sendMethodNotAllowed(ex);

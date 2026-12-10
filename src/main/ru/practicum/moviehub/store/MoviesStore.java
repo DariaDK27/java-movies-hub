@@ -7,6 +7,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 public class MoviesStore {
     private final Map<Integer, Movie> movies = new LinkedHashMap<>();
@@ -27,13 +28,9 @@ public class MoviesStore {
     }
 
     public synchronized List<Movie> getByYear(int year) {
-        List<Movie> result = new ArrayList<>();
-        for (Movie movie : movies.values()) {
-            if (movie.getYear() == year) {
-                result.add(movie);
-            }
-        }
-        return result;
+        return movies.values().stream()
+                .filter(movie -> movie.getYear() == year)
+                .collect(Collectors.toList());
     }
 
     public synchronized boolean delete(int id) {

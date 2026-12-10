@@ -82,7 +82,7 @@ public class MoviesApiTest {
 
     private HttpResponse<String> postMovie(String json, String contentType) throws Exception {
         HttpRequest req = HttpRequest.newBuilder()
-                .uri(URI.create(BASE + "/movies"))
+                .uri(URI.create(BASE + MoviesHandler.MOVIES_PATH))
                 .header("Content-Type", contentType)
                 .POST(HttpRequest.BodyPublishers.ofString(json, StandardCharsets.UTF_8))
                 .build();
@@ -108,7 +108,7 @@ public class MoviesApiTest {
 
     @Test
     void getMovies_whenEmpty_returnsEmptyArray() throws Exception {
-        HttpResponse<String> resp = get("/movies");
+        HttpResponse<String> resp = get(MoviesHandler.MOVIES_PATH);
 
         assertEquals(200, resp.statusCode(), "GET /movies должен вернуть 200");
 
@@ -124,7 +124,7 @@ public class MoviesApiTest {
         postMovie(movieJson("Прибытие поезда", 1896));
         postMovie(movieJson("Начало", 2010));
 
-        HttpResponse<String> resp = get("/movies");
+        HttpResponse<String> resp = get(MoviesHandler.MOVIES_PATH);
 
         assertEquals(200, resp.statusCode());
         List<Movie> movies = gson.fromJson(resp.body(), new ListOfMoviesTypeToken().getType());
@@ -189,7 +189,7 @@ public class MoviesApiTest {
         HttpResponse<String> postResp = postMovie(movieJson("Начало", 2010));
         Movie created = gson.fromJson(postResp.body(), Movie.class);
 
-        HttpResponse<String> resp = get("/movies/" + created.getId());
+        HttpResponse<String> resp = get(MoviesHandler.MOVIES_PATH_WITH_SLASH + created.getId());
 
         assertEquals(200, resp.statusCode(), "Ожидается 200 для существующего фильма");
         assertEquals(CT_JSON, resp.headers().firstValue("Content-Type").orElse(""));
@@ -201,7 +201,7 @@ public class MoviesApiTest {
 
     @Test
     void getMovieById_notFound_returns404() throws Exception {
-        HttpResponse<String> resp = get("/movies/999");
+        HttpResponse<String> resp = get(MoviesHandler.MOVIES_PATH_WITH_SLASH + "999");
 
         assertEquals(404, resp.statusCode(), "Ожидается 404 для несуществующего фильма");
         ErrorResponse error = gson.fromJson(resp.body(), ErrorResponse.class);
@@ -210,7 +210,7 @@ public class MoviesApiTest {
 
     @Test
     void getMovieById_notNumber_returns400() throws Exception {
-        HttpResponse<String> resp = get("/movies/abc");
+        HttpResponse<String> resp = get(MoviesHandler.MOVIES_PATH_WITH_SLASH + "abc");
 
         assertEquals(400, resp.statusCode(), "Ожидается 400, если id не число");
         ErrorResponse error = gson.fromJson(resp.body(), ErrorResponse.class);
@@ -222,17 +222,17 @@ public class MoviesApiTest {
         HttpResponse<String> postResp = postMovie(movieJson("Начало", 2010));
         Movie created = gson.fromJson(postResp.body(), Movie.class);
 
-        HttpResponse<String> resp = delete("/movies/" + created.getId());
+        HttpResponse<String> resp = delete(MoviesHandler.MOVIES_PATH_WITH_SLASH + created.getId());
 
         assertEquals(204, resp.statusCode(), "Ожидается 204 при удалении");
 
-        HttpResponse<String> getResp = get("/movies/" + created.getId());
+        HttpResponse<String> getResp = get(MoviesHandler.MOVIES_PATH_WITH_SLASH + created.getId());
         assertEquals(404, getResp.statusCode(), "После удаления фильм не должен находиться");
     }
 
     @Test
     void deleteMovie_notFound_returns404() throws Exception {
-        HttpResponse<String> resp = delete("/movies/999");
+        HttpResponse<String> resp = delete(MoviesHandler.MOVIES_PATH_WITH_SLASH + "999");
 
         assertEquals(404, resp.statusCode(), "Ожидается 404 для несуществующего фильма");
         ErrorResponse error = gson.fromJson(resp.body(), ErrorResponse.class);
@@ -241,7 +241,7 @@ public class MoviesApiTest {
 
     @Test
     void deleteMovie_notNumber_returns400() throws Exception {
-        HttpResponse<String> resp = delete("/movies/abc");
+        HttpResponse<String> resp = delete(MoviesHandler.MOVIES_PATH_WITH_SLASH + "abc");
 
         assertEquals(400, resp.statusCode(), "Ожидается 400, если id не число");
         ErrorResponse error = gson.fromJson(resp.body(), ErrorResponse.class);
@@ -254,7 +254,7 @@ public class MoviesApiTest {
         postMovie(movieJson("Остров проклятых", 2010));
         postMovie(movieJson("Матрица", 1999));
 
-        HttpResponse<String> resp = get("/movies?year=2010");
+        HttpResponse<String> resp = get(MoviesHandler.MOVIES_PATH + "?year=2010");
 
         assertEquals(200, resp.statusCode());
         assertEquals(CT_JSON, resp.headers().firstValue("Content-Type").orElse(""));
@@ -269,7 +269,7 @@ public class MoviesApiTest {
     void getMoviesByYear_noMatches_returnsEmptyArray() throws Exception {
         postMovie(movieJson("Начало", 2010));
 
-        HttpResponse<String> resp = get("/movies?year=2000");
+        HttpResponse<String> resp = get(MoviesHandler.MOVIES_PATH + "?year=2000");
 
         assertEquals(200, resp.statusCode());
         List<Movie> movies = gson.fromJson(resp.body(), new ListOfMoviesTypeToken().getType());
@@ -278,7 +278,7 @@ public class MoviesApiTest {
 
     @Test
     void getMoviesByYear_notNumber_returns400() throws Exception {
-        HttpResponse<String> resp = get("/movies?year=abc");
+        HttpResponse<String> resp = get(MoviesHandler.MOVIES_PATH + "?year=abc");
 
         assertEquals(400, resp.statusCode(), "Ожидается 400, если year не число");
         ErrorResponse error = gson.fromJson(resp.body(), ErrorResponse.class);
@@ -287,7 +287,7 @@ public class MoviesApiTest {
 
     @Test
     void unsupportedMethod_onMovies_returns405() throws Exception {
-        HttpResponse<String> resp = send("PUT", "/movies");
+        HttpResponse<String> resp = send("PUT", MoviesHandler.MOVIES_PATH);
 
         assertEquals(405, resp.statusCode(), "Ожидается 405 для неподдерживаемого метода");
         assertEquals(CT_JSON, resp.headers().firstValue("Content-Type").orElse(""));
@@ -297,7 +297,7 @@ public class MoviesApiTest {
 
     @Test
     void unsupportedMethod_onMovieById_returns405() throws Exception {
-        HttpResponse<String> resp = send("PATCH", "/movies/1");
+        HttpResponse<String> resp = send("PATCH", MoviesHandler.MOVIES_PATH_WITH_SLASH + "1");
 
         assertEquals(405, resp.statusCode(), "Ожидается 405 для неподдерживаемого метода");
         ErrorResponse error = gson.fromJson(resp.body(), ErrorResponse.class);
