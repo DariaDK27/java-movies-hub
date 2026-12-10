@@ -167,4 +167,37 @@ public class MoviesApiTest {
         ErrorResponse error = gson.fromJson(resp.body(), ErrorResponse.class);
         assertNotNull(error.getError(), "Должно быть поле error");
     }
+
+    @Test
+    void getMovieById_existing_returns200AndMovie() throws Exception {
+        HttpResponse<String> postResp = postMovie(movieJson("Начало", 2010));
+        Movie created = gson.fromJson(postResp.body(), Movie.class);
+
+        HttpResponse<String> resp = get("/movies/" + created.getId());
+
+        assertEquals(200, resp.statusCode(), "Ожидается 200 для существующего фильма");
+        assertEquals(CT_JSON, resp.headers().firstValue("Content-Type").orElse(""));
+        Movie found = gson.fromJson(resp.body(), Movie.class);
+        assertEquals(created.getId(), found.getId());
+        assertEquals("Начало", found.getTitle());
+        assertEquals(2010, found.getYear());
+    }
+
+    @Test
+    void getMovieById_notFound_returns404() throws Exception {
+        HttpResponse<String> resp = get("/movies/999");
+
+        assertEquals(404, resp.statusCode(), "Ожидается 404 для несуществующего фильма");
+        ErrorResponse error = gson.fromJson(resp.body(), ErrorResponse.class);
+        assertEquals("Фильм не найден", error.getError());
+    }
+
+    @Test
+    void getMovieById_notNumber_returns400() throws Exception {
+        HttpResponse<String> resp = get("/movies/abc");
+
+        assertEquals(400, resp.statusCode(), "Ожидается 400, если id не число");
+        ErrorResponse error = gson.fromJson(resp.body(), ErrorResponse.class);
+        assertEquals("Некорректный ID", error.getError());
+    }
 }

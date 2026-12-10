@@ -6,6 +6,8 @@ import ru.practicum.moviehub.api.ErrorResponse;
 import ru.practicum.moviehub.model.Movie;
 import ru.practicum.moviehub.store.MoviesStore;
 
+
+import java.util.Optional;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.time.Year;
@@ -25,15 +27,32 @@ public class MoviesHandler extends BaseHttpHandler {
     @Override
     public void handle(HttpExchange ex) throws IOException {
         String method = ex.getRequestMethod();
+        String path = ex.getRequestURI().getPath();
 
-        if ("GET".equals(method)) {
-            handleGetAll(ex);
-        } else if ("POST".equals(method)) {
-            handlePost(ex);
-        } else {
-            ex.sendResponseHeaders(405, -1);
-            ex.close();
+        if (path.equals("/movies") || path.equals("/movies/")) {
+            if ("GET".equals(method)) {
+                handleGetAll(ex);
+            } else if ("POST".equals(method)) {
+                handlePost(ex);
+            } else {
+                ex.sendResponseHeaders(405, -1);
+                ex.close();
+            }
+            return;
         }
+
+        if (path.startsWith("/movies/")) {
+            String idPath = path.substring("/movies/".length());
+            if ("GET".equals(method)) {
+                handleGetById(ex, idPath);
+            } else {
+                ex.sendResponseHeaders(405, -1);
+                ex.close();
+            }
+            return;
+        }
+
+        sendError(ex, 404, new ErrorResponse("Не найдено"));
     }
 
     private void handleGetAll(HttpExchange ex) throws IOException {
@@ -85,5 +104,29 @@ public class MoviesHandler extends BaseHttpHandler {
         }
 
         return details;
+    }
+
+    private void handleGetById(HttpExchange ex, String idPart) throws IOException {
+        Integer id = parseId(idPart);
+        if (id == null) {
+            sendError(ex, 400, new ErrorResponse("Некорректный ID"));
+            return;
+        }
+
+        Optional<Movie> movie = store.getById(id);
+        if (movie.isEmpty()) {
+            sendError(ex, 404, new ErrorResponse("Фильм не найден"));
+            return;
+        }
+
+        sendJson(ex, 200, gson.toJson(movie.get()));
+    }
+
+    private Integer parseId(String idPart) {
+        try {
+            return Integer.parseInt(idPart);
+        } catch (NumberFormatException e) {
+            return null;
+        }
     }
 }
