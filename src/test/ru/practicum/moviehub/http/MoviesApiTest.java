@@ -1,10 +1,12 @@
 package ru.practicum.moviehub.http;
-import ru.practicum.moviehub.store.MoviesStore;
 
+import com.google.gson.Gson;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import ru.practicum.moviehub.api.ErrorResponse;
+import ru.practicum.moviehub.model.Movie;
 import ru.practicum.moviehub.store.MoviesStore;
 
 import java.net.URI;
@@ -13,13 +15,19 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.time.Year;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 public class MoviesApiTest {
 
     private static final String BASE = "http://localhost:8080";
+    private static final String CT_JSON = "application/json; charset=UTF-8";
+    private static final Gson gson = new Gson();
 
     private static MoviesServer server;
     private static HttpClient client;
@@ -48,21 +56,115 @@ public class MoviesApiTest {
         }
     }
 
+    private HttpResponse<String> get(String path) throws Exception {
+        HttpRequest req = HttpRequest.newBuilder()
+                .uri(URI.create(BASE + path))
+                .GET()
+                .build();
+        return client.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+    }
+
+    private HttpResponse<String> postMovie(String json, String contentType) throws Exception {
+        HttpRequest req = HttpRequest.newBuilder()
+                .uri(URI.create(BASE + "/movies"))
+                .header("Content-Type", contentType)
+                .POST(HttpRequest.BodyPublishers.ofString(json, StandardCharsets.UTF_8))
+                .build();
+        return client.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+    }
+
+    private HttpResponse<String> postMovie(String json) throws Exception {
+        return postMovie(json, CT_JSON);
+    }
+
+    private String movieJson(String title, int year) {
+        return gson.toJson(new Movie(title, year));
+    }
+
+    private void assertValidationError(HttpResponse<String> resp) {
+        assertEquals(422, resp.statusCode(), "Ожидается 422 при ошибке валидации");
+        assertEquals(CT_JSON, resp.headers().firstValue("Content-Type").orElse(""));
+        ErrorResponse error = gson.fromJson(resp.body(), ErrorResponse.class);
+        assertEquals("Ошибка валидации", error.getError());
+        assertNotNull(error.getDetails(), "Должно быть поле details");
+        assertFalse(error.getDetails().isEmpty(), "details не должен быть пустым");
+    }
+
     @Test
     void getMovies_whenEmpty_returnsEmptyArray() throws Exception {
-       HttpRequest req = HttpRequest.newBuilder()
-               .uri(URI.create(BASE + "/movies"))
-               .GET()
-               .build();
+        HttpResponse<String> resp = get("/movies");
 
-       HttpResponse<String> resp = client.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+        assertEquals(200, resp.statusCode(), "GET /movies должен вернуть 200");
 
-       assertEquals(200, resp.statusCode(), "GET /movies должен вернуть 200");
+        String contentTypeHeaderValue = resp.headers().firstValue("Content-Type").orElse("");
+        assertEquals(CT_JSON, contentTypeHeaderValue, "Content-Type должен содержать формат данных и кодировку");
 
-       String contentTypeHeaderValue = resp.headers().firstValue("Content-Type").orElse("");
-       assertEquals("application/json; charset=UTF-8", contentTypeHeaderValue, "Content-Type должен содержать формат данных и кодировку");
+        String body = resp.body().trim();
+        assertTrue(body.startsWith("[") && body.endsWith("]"), "Ожидается JSON-массив");
+    }
 
-       String body = resp.body().trim();
-       assertTrue(body.startsWith("[") && body.endsWith("]"), "Ожидается JSON-массив");
+    @Test
+    void getMovies_afterPost_returnsAddedMovies() throws Exception {
+        postMovie(movieJson("Прибытие поезда", 1896));
+        postMovie(movieJson("Начало", 2010));
+
+        HttpResponse<String> resp = get("/movies");
+
+        assertEquals(200, resp.statusCode());
+        List<Movie> movies = gson.fromJson(resp.body(), new ListOfMoviesTypeToken().getType());
+        assertEquals(2, movies.size(), "Должно вернуться 2 фильма");
+        assertEquals("Прибытие поезда", movies.get(0).getTitle());
+        assertEquals("Начало", movies.get(1).getTitle());
+    }
+
+    @Test
+    void postMovie_valid_returns201AndCreatedMovie() throws Exception {
+        HttpResponse<String> resp = postMovie(movieJson("Начало", 2010));
+
+        assertEquals(201, resp.statusCode(), "POST /movies должен вернуть 201");
+        assertEquals(CT_JSON, resp.headers().firstValue("Content-Type").orElse(""));
+
+        Movie created = gson.fromJson(resp.body(), Movie.class);
+        assertTrue(created.getId() > 0, "Фильму должен быть присвоен id");
+        assertEquals("Начало", created.getTitle());
+        assertEquals(2010, created.getYear());
+    }
+
+
+    @Test
+    void postMovie_tooLongTitle_returns422() throws Exception {
+        assertValidationError(postMovie(movieJson("a".repeat(101), 2010)));
+    }
+
+    @Test
+    void postMovie_emptyTitle_returns422() throws Exception {
+        assertValidationError(postMovie(movieJson("", 2010)));
+    }
+
+    @Test
+    void postMovie_yearTooSmall_returns422() throws Exception {
+        assertValidationError(postMovie(movieJson("Старый фильм", 1887)));
+    }
+
+    @Test
+    void postMovie_yearTooBig_returns422() throws Exception {
+        int tooBig = Year.now().getValue() + 2;
+        assertValidationError(postMovie(movieJson("Фильм из будущего", tooBig)));
+    }
+
+    @Test
+    void postMovie_wrongContentType_returns415() throws Exception {
+        HttpResponse<String> resp = postMovie(movieJson("Начало", 2010), "text/plain");
+
+        assertEquals(415, resp.statusCode(), "Ожидается 415 при неверном Content-Type");
+    }
+
+    @Test
+    void postMovie_invalidJson_returns400() throws Exception {
+        HttpResponse<String> resp = postMovie("{ это не json");
+
+        assertEquals(400, resp.statusCode(), "Ожидается 400 при некорректном JSON");
+        ErrorResponse error = gson.fromJson(resp.body(), ErrorResponse.class);
+        assertNotNull(error.getError(), "Должно быть поле error");
     }
 }

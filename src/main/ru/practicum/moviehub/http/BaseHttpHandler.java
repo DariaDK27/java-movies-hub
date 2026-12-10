@@ -1,5 +1,6 @@
 package ru.practicum.moviehub.http;
 
+import ru.practicum.moviehub.api.ErrorResponse;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpHandler;
 import com.google.gson.Gson;
@@ -19,5 +20,9 @@ public abstract class BaseHttpHandler implements HttpHandler {
         try (OutputStream os = ex.getResponseBody()) {
             os.write(bytes);
         }
+    }
+
+    protected void sendError(HttpExchange ex, int status, ErrorResponse error) throws IOException {
+        sendJson(ex, status, gson.toJson(error));
     }
 }
